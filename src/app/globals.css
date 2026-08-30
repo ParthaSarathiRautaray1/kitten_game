@@ -55,3 +55,48 @@ a.btn {
   min-width: 44px;
   touch-action: manipulation;
 }
+
+/*
+ * Motion. Small, purposeful animations only: a card arriving in hand and a
+ * ring around the seat whose turn it is.
+ */
+@keyframes card-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.75rem) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes turn-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 1px var(--accent);
+  }
+  50% {
+    box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 30%, transparent);
+  }
+}
+
+.card-enter {
+  animation: card-in 220ms ease-out both;
+}
+
+.turn-pulse {
+  animation: turn-pulse 2s ease-in-out infinite both;
+}
+
+/* Respect the system setting: hold the final frame instead of animating. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

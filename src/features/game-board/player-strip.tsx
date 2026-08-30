@@ -17,9 +17,7 @@ export function PlayerStrip({ view }: PlayerStripProps) {
             key={player.id}
             aria-current={current ? "true" : undefined}
             className={`flex min-w-[5.5rem] flex-col items-center rounded-xl border px-3 py-2 text-sm transition ${
-              current
-                ? "border-accent bg-surface shadow-[0_0_0_1px_var(--accent)]"
-                : "border-muted/30 bg-surface/60"
+              current ? "border-accent bg-surface turn-pulse" : "border-muted/30 bg-surface/60"
             } ${out ? "opacity-50" : ""}`}
           >
             <span className={`font-semibold ${out ? "line-through" : ""}`}>

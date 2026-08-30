@@ -40,7 +40,7 @@ export function Hand({ cards, mode, selectedIds, busy, onTap }: HandProps) {
       ) : (
         <ul className="-mx-4 flex gap-2 overflow-x-auto px-4 pt-3 pb-2 sm:mx-0 sm:flex-wrap sm:px-0">
           {cards.map((card) => (
-            <li key={card.id} className="shrink-0">
+            <li key={card.id} className="card-enter shrink-0">
               <CardTile
                 card={card}
                 selected={selectedIds.includes(card.id)}

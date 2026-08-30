@@ -1,10 +1,16 @@
 import {
+  type CardCategory,
   cardFace,
+  createCreatureCard,
+  createStandardCard,
   describeCards,
   findCard,
+  getCardDefinition,
   getCreatureDefinition,
   isMatchingPair,
   isPlayableAlone,
+  listCardDefinitions,
+  listCreatureDefinitions,
   requiresTarget,
 } from "@/game/cards";
 import {
@@ -249,4 +255,136 @@ export function describeEvent(event: GameEvent, view: PlayerView): string | null
     case "GAME_FINISHED":
       return `${name(event.winnerId)} ${verb(name(event.winnerId), "wins", "win")}!`;
   }
+}
+
+/* ------------------------------------------------------------------------ */
+/* Final standings                                                          */
+/* ------------------------------------------------------------------------ */
+
+/** One row of the results table, best placing first. */
+export interface Standing {
+  readonly player: PublicPlayer;
+  /** 1 = winner. */
+  readonly place: number;
+  readonly won: boolean;
+}
+
+/**
+ * Final placings. The winner is first; after that the last player knocked
+ * out placed higher than the one before them. Players whose elimination the
+ * viewer never saw (they joined late, or the log has rolled over) fall back
+ * to their status, then their seat, so the table is always complete.
+ */
+export function standings(
+  view: PlayerView,
+  eliminationOrder: readonly PlayerId[] = [],
+): readonly Standing[] {
+  const rank = (player: PublicPlayer): number => {
+    if (view.winnerId !== null && player.id === view.winnerId) return -1;
+    const index = eliminationOrder.indexOf(player.id);
+    if (index >= 0) return eliminationOrder.length - index;
+    return player.status === "ALIVE" ? 0 : eliminationOrder.length + 1;
+  };
+  return [...view.players]
+    .sort((a, b) => rank(a) - rank(b) || a.seat - b.seat)
+    .map((player, index) => ({
+      player,
+      place: index + 1,
+      won: view.winnerId !== null && player.id === view.winnerId,
+    }));
+}
+
+/** "1st", "2nd", "3rd", "4th"... */
+export function placeLabel(place: number): string {
+  const teens = place % 100;
+  if (teens >= 11 && teens <= 13) return `${place}th`;
+  switch (place % 10) {
+    case 1:
+      return `${place}st`;
+    case 2:
+      return `${place}nd`;
+    case 3:
+      return `${place}rd`;
+    default:
+      return `${place}th`;
+  }
+}
+
+/* ------------------------------------------------------------------------ */
+/* Card reference                                                           */
+/* ------------------------------------------------------------------------ */
+
+export interface RulesEntry {
+  /** A sample instance, only ever used to draw the face. */
+  readonly card: Card;
+  readonly title: string;
+  readonly text: string;
+}
+
+export interface RulesSection {
+  readonly category: CardCategory;
+  readonly title: string;
+  /** Rule that applies to the whole section, e.g. how creature pairs work. */
+  readonly note: string | null;
+  readonly entries: readonly RulesEntry[];
+}
+
+const SECTION_ORDER: readonly CardCategory[] = [
+  "HAZARD",
+  "DEFENSE",
+  "ACTION",
+  "REACTION",
+  "CREATURE",
+];
+
+const SECTION_TITLES: Readonly<Record<CardCategory, string>> = {
+  HAZARD: "Hazard",
+  DEFENSE: "Defence",
+  ACTION: "Actions",
+  REACTION: "Reactions",
+  CREATURE: "Creatures",
+};
+
+/**
+ * The whole deck as a reference sheet, grouped by category. Built from the
+ * card definitions so the sheet can never drift from the rules.
+ */
+export function rulesSections(): readonly RulesSection[] {
+  const rows = listCardDefinitions().flatMap((definition) =>
+    definition.kind === "CREATURE"
+      ? []
+      : [
+          {
+            category: definition.category,
+            entry: {
+              card: createStandardCard(definition.kind, 1) as Card,
+              title: definition.name,
+              text: definition.text,
+            },
+          },
+        ],
+  );
+  const creatures = listCreatureDefinitions().map((creature) => ({
+    category: "CREATURE" as const,
+    entry: {
+      card: createCreatureCard(creature.species, 1) as Card,
+      title: creature.name,
+      text: creature.flavour,
+    },
+  }));
+
+  return SECTION_ORDER.flatMap((category) => {
+    const entries = [...rows, ...creatures]
+      .filter((row) => row.category === category)
+      .map((row) => row.entry);
+    if (entries.length === 0) return [];
+    return [
+      {
+        category,
+        title: SECTION_TITLES[category],
+        note: category === "CREATURE" ? getCardDefinition("CREATURE").text : null,
+        entries,
+      },
+    ];
+  });
 }

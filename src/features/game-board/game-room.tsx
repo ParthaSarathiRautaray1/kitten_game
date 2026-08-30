@@ -36,7 +36,7 @@ export function GameRoom(props: GameRoomProps) {
           inviteUrl={props.inviteUrl}
         />
       ) : (
-        <GameBoard gameId={props.gameId} view={view} applyView={applyView} />
+        <GameBoard gameId={props.gameId} view={view} status={status} applyView={applyView} />
       )}
       <p className="text-muted mt-6 text-xs" aria-live="polite">
         {status === "live"

@@ -6,10 +6,13 @@ import {
   handMode,
   headline,
   isCardSelectable,
+  placeLabel,
   placementLabel,
   playerName,
   possessive,
   resolveSelection,
+  rulesSections,
+  standings,
   targetablePlayers,
   toggleSelection,
   waitingText,
@@ -230,5 +233,69 @@ describe("describeEvent", () => {
 
   it.each(cases)("narrates %o", (event, expected) => {
     expect(describeEvent(event, v)).toBe(expected);
+  });
+});
+
+describe("standings", () => {
+  const finished = () =>
+    view({ phase: "FINISHED", winnerId: "bo", prompt: { kind: "NONE" }, recentEvents: [] });
+
+  it("puts the winner first, then the latest elimination", () => {
+    const rows = standings(finished(), ["cy", "me"]);
+    expect(rows.map((row) => [row.player.id, row.place, row.won])).toEqual([
+      ["bo", 1, true],
+      ["me", 2, false],
+      ["cy", 3, false],
+    ]);
+  });
+
+  it("falls back to status then seat when eliminations were not seen", () => {
+    expect(standings(finished(), []).map((row) => row.player.id)).toEqual(["bo", "me", "cy"]);
+  });
+
+  it("ranks by elimination alone while nobody has won", () => {
+    expect(standings(view(), ["cy"]).map((row) => row.player.id)).toEqual(["me", "bo", "cy"]);
+  });
+
+  it("labels placings with ordinals", () => {
+    expect([1, 2, 3, 4, 11, 12, 13, 21].map(placeLabel)).toEqual([
+      "1st",
+      "2nd",
+      "3rd",
+      "4th",
+      "11th",
+      "12th",
+      "13th",
+      "21st",
+    ]);
+  });
+});
+
+describe("card reference", () => {
+  const sections = rulesSections();
+
+  it("groups every card in the deck, hazard first", () => {
+    expect(sections.map((section) => section.category)).toEqual([
+      "HAZARD",
+      "DEFENSE",
+      "ACTION",
+      "REACTION",
+      "CREATURE",
+    ]);
+    expect(sections.flatMap((section) => section.entries)).toHaveLength(14);
+  });
+
+  it("uses the definitions as the source of truth", () => {
+    const hazard = sections[0];
+    expect(hazard?.entries.map((entry) => entry.title)).toEqual(["Blast"]);
+    expect(hazard?.entries[0]?.card.kind).toBe("BLAST");
+    expect(hazard?.note).toBeNull();
+  });
+
+  it("lists every creature under one shared pair rule", () => {
+    const creatures = sections.at(-1);
+    expect(creatures?.entries).toHaveLength(5);
+    expect(creatures?.entries[0]?.title).toBe("Ember Fox");
+    expect(creatures?.note).toContain("matching pair");
   });
 });

@@ -149,10 +149,7 @@ function Panel({
   readonly children?: ReactNode;
 }) {
   return (
-    <section
-      aria-live="polite"
-      className="bg-surface border-muted/30 flex w-full flex-col items-center gap-3 rounded-2xl border p-4 text-center"
-    >
+    <section className="bg-surface border-muted/30 flex w-full flex-col items-center gap-3 rounded-2xl border p-4 text-center">
       <header className="flex flex-col items-center gap-1">
         <div className="flex items-center gap-3">
           <h2 className="text-lg font-bold">{title}</h2>
