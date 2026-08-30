@@ -34,10 +34,10 @@ test.describe("lobby", () => {
     await expect(guest.getByText("Ada")).toBeVisible();
     await expect(guest.getByText("Bo (you)")).toBeVisible();
 
-    await expect(host.getByText("Bo")).toBeVisible({ timeout: 10_000 });
+    await expect(host.getByText("Bo")).toBeVisible();
     await expect(host.getByRole("button", { name: "Start game" })).toBeEnabled();
     await host.getByRole("button", { name: "Start game" }).click();
-    await expect(host.getByText(/turn|In progress/)).toBeVisible();
+    await expect(host.getByRole("heading", { level: 1 })).toHaveText(/turn/i);
 
     await hostContext.close();
     await guestContext.close();

@@ -67,6 +67,7 @@ export function announcement(view: PlayerView, latest: LogEntry | null): string 
   const parts: string[] = [];
   if (latest) parts.push(sentence(latest.text));
   const ask = promptAsk(view);
-  if (ask) parts.push(sentence(ask));
+  // "Your turn. Your turn." — the event and the prompt often say the same thing.
+  if (ask && !parts.includes(sentence(ask))) parts.push(sentence(ask));
   return parts.join(" ");
 }

@@ -69,6 +69,10 @@ describe("announcement", () => {
     ).toBe("Bo drew a Blast!");
   });
 
+  it("does not say the same thing twice", () => {
+    expect(announcement(view(), { id: "4-0", text: "Your turn" })).toBe("Your turn.");
+  });
+
   it("says nothing when nothing has happened and nothing is asked", () => {
     expect(announcement(view({ prompt: { kind: "NONE" } }), null)).toBe("");
   });

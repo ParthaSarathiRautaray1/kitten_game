@@ -11,6 +11,10 @@ const baseURL = process.env["PLAYWRIGHT_BASE_URL"] ?? `http://localhost:${PORT}`
 export default defineConfig({
   testDir: "./e2e",
   fullyParallel: true,
+  // The DB-backed specs create games through Server Functions against a dev
+  // server that is compiling routes while every worker hammers it at once.
+  timeout: 90_000,
+  expect: { timeout: 20_000 },
   forbidOnly: !!process.env["CI"],
   retries: process.env["CI"] ? 2 : 0,
   ...(process.env["CI"] ? { workers: 1 } : {}),

@@ -15,7 +15,11 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
+    "test:e2e:db": "dotenv -v E2E_DB=1 -- playwright test",
     "test:e2e:ui": "playwright test --ui",
+    "db:up": "docker compose up -d --wait",
+    "db:down": "docker compose down",
+    "db:reset": "docker compose down -v && docker compose up -d --wait",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:migrate:deploy": "prisma migrate deploy",
@@ -23,6 +27,7 @@
     "db:validate": "prisma validate",
     "check": "npm run typecheck && npm run lint && npm run format:check && npm run test",
     "postinstall": "prisma generate",
+    "db:migrate:test": "dotenv -e .env.test -- prisma migrate deploy",
     "test:db": "dotenv -e .env.test -- vitest run src/server/db"
   },
   "dependencies": {

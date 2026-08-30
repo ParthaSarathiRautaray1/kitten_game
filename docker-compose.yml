@@ -1,0 +1,29 @@
+# Local PostgreSQL for development and the `test:db` integration suite.
+#
+#   npm run db:up        start it (waits until healthy)
+#   npm run db:migrate   apply migrations
+#   npm run db:down      stop it (data survives)
+#   npm run db:reset     throw the data away and start clean
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: blast-deck-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: blast_deck
+    ports:
+      - "5432:5432"
+    volumes:
+      - blast-deck-pgdata:/var/lib/postgresql/data
+      # Runs once, on an empty data directory: adds the integration-test database.
+      - ./docker/postgres/init-test-db.sql:/docker-entrypoint-initdb.d/init-test-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d blast_deck"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+volumes:
+  blast-deck-pgdata:
