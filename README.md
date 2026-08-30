@@ -1,36 +1,88 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Blast Deck
 
-## Getting Started
+A real-time multiplayer card game of chaos, shields and blasts. Draw carefully — one of those
+cards goes off.
 
-First, run the development server:
+> Original game — original terminology, rules and artwork. Not affiliated with any commercial
+> card game.
+
+## Tech stack
+
+| Layer      | Choice                                    |
+| ---------- | ----------------------------------------- |
+| Frontend   | Next.js (App Router), React, Tailwind CSS |
+| Language   | TypeScript (strict)                       |
+| Database   | PostgreSQL via Prisma                     |
+| Validation | Zod                                       |
+| Tests      | Vitest (unit), Playwright (e2e)           |
+| Deploy     | Vercel + managed Postgres (Neon/Supabase) |
+
+## Getting started
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+cp .env.example .env      # then edit DATABASE_URL
+npm install               # also runs `prisma generate`
+npm run dev               # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Scripts
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Script                | Purpose                                     |
+| --------------------- | ------------------------------------------- |
+| `npm run dev`         | Start the dev server                        |
+| `npm run build`       | Production build                            |
+| `npm run typecheck`   | `tsc --noEmit`                              |
+| `npm run lint`        | ESLint                                      |
+| `npm run format`      | Prettier (write) / `format:check` to verify |
+| `npm test`            | Vitest unit tests                           |
+| `npm run test:e2e`    | Playwright end-to-end tests                 |
+| `npm run check`       | typecheck + lint + format:check + test      |
+| `npm run db:migrate`  | `prisma migrate dev`                        |
+| `npm run db:generate` | `prisma generate`                           |
+| `npm run db:studio`   | Prisma Studio                               |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Documentation
 
-## Learn More
+- [Rulebook](./docs/GAME_RULES.md) — cards, turns, Nullify, elimination, timers
+- [Architecture](./docs/ARCHITECTURE.md) — layers, server authority, engine contract, concurrency
 
-To learn more about Next.js, take a look at the following resources:
+## Architecture
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```
+src/
+  app/          Next.js routes (App Router)
+  components/   Presentational React components
+  features/     Feature-scoped UI (lobby, game board, ...)
+  game/         Pure game logic — no React, no Prisma
+    engine/     Authoritative state machine
+    cards/      Card definitions
+    deck/       Deck building & seeded shuffling
+    rules/      Tunable rule configuration
+    types/      Game domain types
+  server/       Server-only code (db, auth, realtime)
+    db/         Prisma client & data access
+  lib/          Shared infrastructure (env, logging)
+  hooks/        Client React hooks
+  types/        Cross-cutting types
+  utils/        Small pure helpers
+e2e/            Playwright tests
+prisma/         Schema & migrations
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Each folder has a `README.md` describing its responsibility.
 
-## Deploy on Vercel
+### Server authority
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+The server is the single source of truth. The browser only sends intents ("draw a card");
+the server authenticates, validates turn order, runs the game engine, persists the result and
+broadcasts the new state. The client never decides the outcome of a random operation.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Environment variables
+
+See [`.env.example`](./.env.example).
+
+| Variable              | Required | Description                        |
+| --------------------- | -------- | ---------------------------------- |
+| `DATABASE_URL`        | yes      | PostgreSQL connection string       |
+| `SESSION_SECRET`      | prod     | Signs session cookies (≥ 32 chars) |
+| `NEXT_PUBLIC_APP_URL` | no       | Public origin (default localhost)  |

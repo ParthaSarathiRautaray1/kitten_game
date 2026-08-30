@@ -1,26 +1,57 @@
 @import "tailwindcss";
 
+/*
+ * Design tokens for Blast Deck.
+ * Mobile-first: every layout is designed for 320px and scales up.
+ */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #0f0b1a;
+  --surface: #1a1430;
+  --foreground: #f4f1ff;
+  --muted: #a89fc9;
+  --accent: #ff6b35;
+  --accent-strong: #ff3d00;
+  --shield: #38bdf8;
+  --danger: #ef4444;
+  --creature: #4ade80;
+  --reaction: #c084fc;
 }
 
 @theme inline {
   --color-background: var(--background);
+  --color-surface: var(--surface);
   --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-strong: var(--accent-strong);
+  --color-shield: var(--shield);
+  --color-danger: var(--danger);
+  --color-creature: var(--creature);
+  --color-reaction: var(--reaction);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  color-scheme: dark;
+  /* Prevent iOS text auto-zoom and rubber-band on the game board. */
+  -webkit-text-size-adjust: 100%;
+  overscroll-behavior-y: none;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans), system-ui, sans-serif;
+  /* Touch-friendly: no tap highlight flash, no accidental text selection on cards. */
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Comfortable minimum touch targets (WCAG 2.5.5 / Apple HIG). */
+button,
+[role="button"],
+a.btn {
+  min-height: 44px;
+  min-width: 44px;
+  touch-action: manipulation;
 }

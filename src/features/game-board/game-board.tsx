@@ -1,0 +1,157 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import { CardTile } from "@/components/card-tile";
+import { Countdown } from "@/components/countdown";
+import { type Card, type CardId, type PlayerView } from "@/game/types";
+import { useGameAction } from "@/hooks/use-game-action";
+import { handMode, headline, resolveSelection, toggleSelection } from "./board-model";
+import { Hand } from "./hand";
+import { PlayerStrip } from "./player-strip";
+import { PromptPanel } from "./prompt-panel";
+import { useEventLog } from "./use-event-log";
+
+export interface GameBoardProps {
+  readonly gameId: string;
+  readonly view: PlayerView;
+  readonly applyView: (next: PlayerView) => void;
+}
+
+interface Selection {
+  /** Selections only make sense against the version they were made on. */
+  readonly version: number;
+  readonly ids: readonly CardId[];
+}
+
+const LOG_LINES = 8;
+
+/**
+ * The live table for a running or finished game. Everything the viewer may
+ * do comes from `view.prompt`; everything they see comes from `view`.
+ */
+export function GameBoard({ gameId, view, applyView }: GameBoardProps) {
+  const { submit, pending, error, clearError } = useGameAction(gameId, view, applyView);
+  const [selection, setSelection] = useState<Selection>({ version: view.version, ids: [] });
+  const selectedIds = selection.version === view.version ? selection.ids : [];
+  const mode = handMode(view.prompt);
+  const log = useEventLog(view);
+
+  const select = (ids: readonly CardId[]) => setSelection({ version: view.version, ids });
+  const clearSelection = () => select([]);
+
+  const onTapCard = (card: Card) => {
+    clearError();
+    switch (mode) {
+      case "PLAY":
+        select(toggleSelection(view.hand, selectedIds, card.id));
+        break;
+      case "GIVE":
+        select(selectedIds[0] === card.id ? [] : [card.id]);
+        break;
+      case "NULLIFY":
+        if (card.kind === "NULLIFY") void submit({ type: "PLAY_NULLIFY", cardId: card.id });
+        break;
+      case "LOCKED":
+        break;
+    }
+  };
+
+  const finished = view.phase === "FINISHED";
+  const direction = view.turnDirection === 1 ? "↻ clockwise" : "↺ counter-clockwise";
+
+  return (
+    <section className="flex w-full max-w-2xl flex-col items-center gap-5">
+      <header className="flex flex-col items-center gap-1 text-center">
+        <p className="text-accent text-xs font-semibold tracking-[0.3em] uppercase">
+          {finished ? "Game over" : "In progress"}
+        </p>
+        <h1 className="text-3xl font-bold">{headline(view)}</h1>
+        {!finished && (
+          <p className="text-muted flex items-center gap-2 text-sm">
+            <span>{direction}</span>
+            {view.currentPlayerId !== view.viewerId && (
+              <Countdown deadlineAt={view.turnDeadlineAt} />
+            )}
+          </p>
+        )}
+      </header>
+
+      <PlayerStrip view={view} />
+
+      <div className="flex items-end justify-center gap-6" aria-label="Table">
+        <figure className="flex flex-col items-center gap-1">
+          <CardTile size="sm" badge={`${view.deckSize}`} />
+          <figcaption className="text-muted text-xs">Deck · {view.deckSize}</figcaption>
+        </figure>
+        <figure className="flex flex-col items-center gap-1">
+          {view.discardTop ? (
+            <CardTile size="sm" card={view.discardTop} />
+          ) : (
+            <div
+              className="border-muted/30 flex h-24 w-16 items-center justify-center rounded-xl border-2 border-dashed"
+              aria-label="Empty discard pile"
+            />
+          )}
+          <figcaption className="text-muted text-xs">Discard</figcaption>
+        </figure>
+      </div>
+
+      {finished ? (
+        <div className="flex flex-col items-center gap-3">
+          <Link
+            href="/"
+            className="btn bg-accent text-background rounded-xl px-6 py-3 font-semibold"
+          >
+            Back to the lobby
+          </Link>
+        </div>
+      ) : (
+        <PromptPanel
+          view={view}
+          selection={mode === "PLAY" ? resolveSelection(view.hand, selectedIds) : { kind: "NONE" }}
+          selectedIds={selectedIds}
+          pending={pending}
+          lastPlay={log.lastPlay}
+          scoutedTop={log.scoutedTop}
+          submit={submit}
+          clearSelection={clearSelection}
+        />
+      )}
+
+      {error && (
+        <p role="alert" className="text-danger text-sm">
+          {error.message}
+        </p>
+      )}
+
+      {!finished && (
+        <Hand
+          cards={view.hand}
+          mode={mode}
+          selectedIds={selectedIds}
+          busy={pending}
+          onTap={onTapCard}
+        />
+      )}
+
+      {log.entries.length > 0 && (
+        <section aria-label="Recent events" className="w-full">
+          <h2 className="text-muted mb-1 px-1 text-xs font-semibold tracking-[0.3em] uppercase">
+            Table talk
+          </h2>
+          <ol className="text-muted flex flex-col gap-0.5 px-1 text-sm">
+            {log.entries
+              .slice(-LOG_LINES)
+              .reverse()
+              .map((entry, index) => (
+                <li key={entry.id} className={index === 0 ? "text-foreground" : ""}>
+                  {entry.text}
+                </li>
+              ))}
+          </ol>
+        </section>
+      )}
+    </section>
+  );
+}

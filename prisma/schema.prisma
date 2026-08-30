@@ -1,0 +1,130 @@
+// Prisma schema for Blast Deck.
+//
+// Design notes (see docs/ARCHITECTURE.md):
+// - `Game.state` is the full authoritative GameState as JSON. Relational
+//   columns next to it (status, version, winnerId, …) are denormalised
+//   copies used for querying and locking — the JSON is the source of truth.
+// - `Game.version` mirrors `state.version` and is the optimistic-lock key:
+//   every write is `UPDATE … WHERE id = ? AND version = ?`.
+// - `GameEvent` is the append-only history, one row per engine event.
+// - `AppliedAction` makes client retries idempotent (gameId + actionId).
+//
+// The connection URL lives in `prisma.config.ts` (read from DATABASE_URL).
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// A person who can sit at a table. Guests are created without credentials;
+/// authentication details arrive in a later module.
+model User {
+  id          String   @id @default(cuid())
+  displayName String   @db.VarChar(32)
+  isGuest     Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  lastSeenAt  DateTime @default(now())
+
+  seats       GamePlayer[]
+  hostedGames Game[]       @relation("GameHost")
+
+  @@map("users")
+}
+
+enum GameStatus {
+  WAITING
+  PLAYING
+  FINISHED
+  ABANDONED
+}
+
+model Game {
+  id         String     @id @default(cuid())
+  /// Short human-shareable join code, e.g. "K7PQ2X".
+  code       String     @unique @db.VarChar(8)
+  status     GameStatus @default(WAITING)
+  /// Optimistic-lock counter; mirrors state.version.
+  version    Int        @default(0)
+  /// RuleConfig snapshot the game was created with.
+  rules      Json
+  /// Full authoritative GameState. Never sent to clients as-is.
+  state      Json
+  /// Seed for the server-side RNG (hidden from players).
+  seed       String
+  hostId     String
+  host       User       @relation("GameHost", fields: [hostId], references: [id])
+  winnerId   String?
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+  startedAt  DateTime?
+  finishedAt DateTime?
+
+  players GamePlayer[]
+  events  GameEvent[]
+  actions AppliedAction[]
+
+  @@index([status, createdAt])
+  @@map("games")
+}
+
+/// A user's seat in a specific game.
+model GamePlayer {
+  id        String   @id @default(cuid())
+  gameId    String
+  game      Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  /// Turn order. Seat 0 plays first.
+  seat      Int
+  /// Name shown at the table; snapshot so renames don't rewrite history.
+  name      String   @db.VarChar(32)
+  joinedAt  DateTime @default(now())
+  /// Finishing rank once known: 1 = winner. Null while alive/in progress.
+  placement Int?
+
+  @@unique([gameId, userId])
+  @@unique([gameId, seat])
+  @@index([userId])
+  @@map("game_players")
+}
+
+/// Append-only log of engine events — the game's history.
+model GameEvent {
+  id        BigInt   @id @default(autoincrement())
+  gameId    String
+  game      Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  /// 1-based, contiguous per game. Ordering key for replay/history.
+  sequence  Int
+  /// state.version after the action that produced this event.
+  version   Int
+  type      String   @db.VarChar(40)
+  /// Full (unredacted) event payload. Redacted on read per viewer.
+  payload   Json
+  createdAt DateTime @default(now())
+
+  @@unique([gameId, sequence])
+  @@index([gameId, version])
+  @@map("game_events")
+}
+
+/// One row per accepted client action. Retries with the same actionId
+/// return the cached result instead of re-applying.
+model AppliedAction {
+  gameId        String
+  game          Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  /// Client-generated UUID.
+  actionId      String   @db.VarChar(64)
+  playerId      String
+  type          String   @db.VarChar(40)
+  /// state.version produced by this action.
+  resultVersion Int
+  createdAt     DateTime @default(now())
+
+  @@id([gameId, actionId])
+  @@index([gameId, createdAt])
+  @@map("applied_actions")
+}
